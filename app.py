@@ -28,23 +28,60 @@ modelo, vectorizador, respuestas = cargar_recursos()
 def responder(pregunta):
     texto = re.sub(r"[^\w\s]", " ", pregunta.lower())
     texto = " ".join(texto.split())
-    vector = vectorizador.transform([texto])
+    anterior = st.session_state.get("ultima_intencion")
 
-    aclaracion = (
+    # Una frase como "¿y si estoy con adeudos?" puede continuar el trámite anterior.
+    es_seguimiento = texto.startswith(("y si ", "y para eso ", "en ese caso "))
+
+    if anterior and es_seguimiento:
+        ficha_anterior = respuestas.loc[anterior]
+        respuesta_anterior = ficha_anterior["respuesta_oficial"]
+
+        # Buscamos un detalle concreto mencionado en la pregunta y en la respuesta.
+        palabras_generales = {
+            "estoy", "tengo", "tiene", "puedo", "puede", "quiero",
+            "necesito", "hacer", "para", "caso", "esto", "tienen",
+        }
+        detalles = {
+            palabra for palabra in texto.split()
+            if len(palabra) >= 4 and palabra not in palabras_generales
+        }
+        palabras_respuesta = set(re.findall(r"\w+", respuesta_anterior.lower()))
+
+        if detalles & palabras_respuesta:
+            tema = anterior.replace("_", " ")
+            return (
+                f"Sobre **{tema}**: {respuesta_anterior}\n\n"
+                f"[Fuente oficial de la UPQ]({ficha_anterior['fuente']})"
+            )
+
+    # Las preguntas nuevas pasan por el mismo modelo y umbral que ya probaste.
+    vector = vectorizador.transform([texto])
+    if vector.nnz:
+        probabilidades = modelo.predict_proba(vector)[0]
+        posicion = probabilidades.argmax()
+
+        if probabilidades[posicion] >= UMBRAL:
+            intencion = modelo.classes_[posicion]
+            st.session_state.ultima_intencion = intencion
+            ficha = respuestas.loc[intencion]
+            return (
+                f"{ficha['respuesta_oficial']}\n\n"
+                f"[Fuente oficial de la UPQ]({ficha['fuente']})"
+            )
+
+    if anterior and es_seguimiento:
+        tema = anterior.replace("_", " ")
+        return (
+            f"¿Sigues preguntando por **{tema}**? "
+            "Dime qué requisito o parte del trámite quieres consultar."
+        )
+
+    st.session_state.ultima_intencion = None
+    return (
         "¿Puedes darme un poco más de detalle? Puedo ayudarte con temas "
         "como constancias, servicio social o acceso al SII."
-    )
-    if vector.nnz == 0:
-        return aclaracion
-
-    probabilidades = modelo.predict_proba(vector)[0]
-    posicion = probabilidades.argmax()
-    if probabilidades[posicion] < UMBRAL:
-        return aclaracion
-
-    intencion = modelo.classes_[posicion]
-    ficha = respuestas.loc[intencion]
-    return f"{ficha['respuesta_oficial']}\n\n[Fuente oficial de la UPQ]({ficha['fuente']})"
+    )    
 
 
 if "mensajes" not in st.session_state:
