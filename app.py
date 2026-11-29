@@ -24,6 +24,24 @@ def cargar_recursos():
 
 modelo, vectorizador, respuestas = cargar_recursos()
 
+def elegir_fragmento(respuesta, detalles):
+    frases = re.split(r"(?<=[.!?])\s+", respuesta.strip())
+    coincidencias = []
+
+    for frase in frases:
+        palabras = set(re.findall(r"\w+", frase.lower()))
+        puntaje = len(detalles & palabras)
+
+        if puntaje:
+            coincidencias.append((puntaje, frase))
+
+    if not coincidencias:
+        return None
+
+    mejor = max(puntaje for puntaje, frase in coincidencias)
+    return " ".join(
+        frase for puntaje, frase in coincidencias if puntaje == mejor
+    )
 
 def responder(pregunta):
     texto = re.sub(r"[^\w\s]", " ", pregunta.lower())
@@ -47,6 +65,13 @@ def responder(pregunta):
             if len(palabra) >= 4 and palabra not in palabras_generales
         }
         palabras_respuesta = set(re.findall(r"\w+", respuesta_anterior.lower()))
+        fragmento = elegir_fragmento(respuesta_anterior, detalles)
+
+        if fragmento:
+            return (
+                f"{fragmento}\n\n"
+                f"[Fuente oficial de la UPQ]({ficha_anterior['fuente']})"
+            )
 
         if detalles & palabras_respuesta:
             tema = anterior.replace("_", " ")
