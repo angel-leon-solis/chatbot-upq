@@ -127,6 +127,8 @@ def responder(pregunta):
                     )
 
             ficha = respuestas.loc[intencion]
+            if intencion == "mapa_campus":
+                return ficha["respuesta_oficial"], "mapa_campus"
             return (
                 f"{ficha['respuesta_oficial']}\n\n"
                 f"[Fuente oficial de la UPQ]({ficha['fuente']})"
@@ -146,21 +148,39 @@ def responder(pregunta):
     )    
 
 
+def mostrar_mensaje(rol, contenido, intencion=None):
+    with st.chat_message(rol):
+        if rol == "user":
+            st.write(contenido)
+            return
+
+        st.markdown(contenido)
+
+        if intencion == "mapa_campus":
+            croquis = BASE / "datos" / "imagenes" / "croquis_upq.jpeg"
+            if croquis.is_file():
+                st.image(str(croquis), caption="Croquis del campus de la UPQ")
+            else:
+                st.info("El croquis del campus aún no está disponible.")
+
+
 if "mensajes" not in st.session_state:
     st.session_state.mensajes = []
 
-for rol, contenido in st.session_state.mensajes:
-    with st.chat_message(rol):
-        st.markdown(contenido)
+for mensaje in st.session_state.mensajes:
+    mostrar_mensaje(*mensaje)
 
 pregunta = st.chat_input("Escribe tu pregunta sobre la UPQ")
 
 if pregunta:
-    with st.chat_message("user"):
-        st.write(pregunta)
+    mostrar_mensaje("user", pregunta)
     st.session_state.mensajes.append(("user", pregunta))
 
     respuesta = responder(pregunta)
-    with st.chat_message("assistant"):
-        st.markdown(respuesta)
-    st.session_state.mensajes.append(("assistant", respuesta))
+    if isinstance(respuesta, tuple):
+        contenido, intencion = respuesta
+    else:
+        contenido, intencion = respuesta, None
+
+    mostrar_mensaje("assistant", contenido, intencion)
+    st.session_state.mensajes.append(("assistant", contenido, intencion))
