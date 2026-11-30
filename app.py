@@ -4,6 +4,7 @@ from pathlib import Path
 import joblib
 import pandas as pd
 import streamlit as st
+import unicodedata
 
 BASE = Path(__file__).resolve().parent
 UMBRAL = 0.20
@@ -43,12 +44,31 @@ def elegir_fragmento(respuesta, detalles):
         frase for puntaje, frase in coincidencias if puntaje == mejor
     )
 
-def responder(pregunta):
+def normalizar_pregunta(pregunta):
     texto = re.sub(r"[^\w\s]", " ", pregunta.lower())
     texto = " ".join(texto.split())
+
+    # Admitimos tanto "dónde está" como "donde esta".
+    sin_acentos = "".join(
+        letra for letra in unicodedata.normalize("NFD", texto)
+        if not unicodedata.combining(letra)
+    )
+
+    patron_ubicacion = (
+        r"(?:por )?donde (?:esta|queda) "
+        r"(?:la (?:upq|uni|universidad)|el campus)(?: de la upq)?"
+    )
+
+    if re.fullmatch(patron_ubicacion, sin_acentos):
+        return "cuál es la dirección del campus de la upq"
+
+    return texto
+
+def responder(pregunta):
+    texto = normalizar_pregunta(pregunta)
     anterior = st.session_state.get("ultima_intencion")
 
-    # Una frase como "¿y si estoy con adeudos?" puede continuar el trámite anterior.
+    
     es_seguimiento = texto.startswith(("y si ", "y para eso ", "en ese caso "))
 
     if anterior and es_seguimiento:
@@ -89,6 +109,23 @@ def responder(pregunta):
         if probabilidades[posicion] >= UMBRAL:
             intencion = modelo.classes_[posicion]
             st.session_state.ultima_intencion = intencion
+
+            if intencion == "servicios_biblioteca":
+                patron_lugar = (
+                    r"\ben (?:qué|que) (?:edificio|piso|planta)\b|"
+                    r"\b(?:dónde|donde) (?:está|esta|queda|se encuentra) "
+                    r"(?:ubicada )?la biblioteca\b"
+                )
+                if re.search(patron_lugar, texto):
+                    fuente = (
+                        "https://www.upq.mx/igualdad_laboral/assets/"
+                        "plan-de-accesibilidad-upq_2021.pdf"
+                    )
+                    return (
+                        "La biblioteca está en la **planta baja del edificio D**.\n\n"
+                        f"[Plan de Accesibilidad de la UPQ]({fuente})"
+                    )
+
             ficha = respuestas.loc[intencion]
             return (
                 f"{ficha['respuesta_oficial']}\n\n"
