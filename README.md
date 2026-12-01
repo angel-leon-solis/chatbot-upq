@@ -6,6 +6,8 @@ Asistente local de preguntas frecuentes de la Universidad Politécnica de Queré
 
 - Ángel León Solís
 - Jesús Eduardo Vargas Bautista
+- alan gael aguilar reyes
+- Miguel Ivan Estrada Olguin
 
 ## Instalación en Windows
 
