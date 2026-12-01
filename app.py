@@ -7,7 +7,7 @@ import streamlit as st
 import unicodedata
 
 BASE = Path(__file__).resolve().parent
-UMBRAL = 0.20
+UMBRAL = 0.15
 
 st.set_page_config(page_title="Chatbot UPQ")
 st.title("Chatbot UPQ")
@@ -100,7 +100,7 @@ def responder(pregunta):
                 f"[Fuente oficial de la UPQ]({ficha_anterior['fuente']})"
             )
 
-    # Las preguntas nuevas pasan por el mismo modelo y umbral que ya probaste.
+    
     vector = vectorizador.transform([texto])
     if vector.nnz:
         probabilidades = modelo.predict_proba(vector)[0]
